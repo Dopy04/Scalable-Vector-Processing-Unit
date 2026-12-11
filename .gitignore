@@ -1,0 +1,17 @@
+# Questa simulation files
+work/
+transcript
+*.wlf
+modelsim.ini
+
+# Quartus generated files
+db/
+incremental_db/
+output_files/
+
+# Python
+__pycache__/
+.venv/
+
+# License files
+*.dat
