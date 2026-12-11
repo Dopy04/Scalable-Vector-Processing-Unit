@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="440" viewBox="0 0 780 440" role="img" aria-labelledby="title desc">
+<title id="title">Logic utilization vs. lane count</title><desc id="desc">Cyclone V 5CEBA4F23C7 | 8-bit unsigned operands. Source: Quartus Prime Lite 20.1.1 post-fit resource reports.</desc>
+<rect width="780" height="440" rx="8" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="34" y="34" font-size="23" font-weight="700" fill="#14253a">Logic utilization vs. lane count</text>
+<text x="34" y="57" font-size="13" fill="#526477">Cyclone V 5CEBA4F23C7 | 8-bit unsigned operands</text>
+<line x1="92" x2="692" y1="330" y2="330" stroke="#e1e7ee"/><text x="80" y="334" text-anchor="end" font-size="12" fill="#34435a">0</text>
+<line x1="92" x2="692" y1="271" y2="271" stroke="#e1e7ee"/><text x="80" y="275" text-anchor="end" font-size="12" fill="#34435a">10</text>
+<line x1="92" x2="692" y1="212" y2="212" stroke="#e1e7ee"/><text x="80" y="216" text-anchor="end" font-size="12" fill="#34435a">20</text>
+<line x1="92" x2="692" y1="153" y2="153" stroke="#e1e7ee"/><text x="80" y="157" text-anchor="end" font-size="12" fill="#34435a">30</text>
+<line x1="92" x2="692" y1="94" y2="94" stroke="#e1e7ee"/><text x="80" y="98" text-anchor="end" font-size="12" fill="#34435a">40</text>
+<line x1="92" x2="92" y1="330" y2="336" stroke="#34435a"/><text x="92" y="353" text-anchor="middle" font-size="13" fill="#34435a">1</text>
+<line x1="177.71428571428572" x2="177.71428571428572" y1="330" y2="336" stroke="#34435a"/><text x="177.71428571428572" y="353" text-anchor="middle" font-size="13" fill="#34435a">2</text>
+<line x1="349.14285714285717" x2="349.14285714285717" y1="330" y2="336" stroke="#34435a"/><text x="349.14285714285717" y="353" text-anchor="middle" font-size="13" fill="#34435a">4</text>
+<line x1="692" x2="692" y1="330" y2="336" stroke="#34435a"/><text x="692" y="353" text-anchor="middle" font-size="13" fill="#34435a">8</text>
+<path d="M92 94 V330 H692" fill="none" stroke="#34435a" stroke-width="1.5"/>
+<text transform="translate(30 212) rotate(-90)" text-anchor="middle" font-size="14" fill="#34435a">Adaptive Logic Modules (ALMs)</text>
+<text x="392" y="377" text-anchor="middle" font-size="14" fill="#34435a">Number of lanes</text>
+<polyline points="92.00,300.50 177.71,271.00 349.14,212.00 692.00,94.00" fill="none" stroke="#8593a3" stroke-width="2" stroke-dasharray="7 5"/>
+<line x1="460" x2="489" y1="74" y2="74" stroke="#8593a3" stroke-width="2" stroke-dasharray="7 5"/><text x="496" y="78" font-size="12" fill="#34435a">Ideal (5 ALMs/lane)</text>
+<polyline points="92.00,300.50 177.71,271.00 349.14,217.90 692.00,111.70" fill="none" stroke="#176b9b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="92" cy="300.5" r="5" fill="#176b9b" stroke="#fff" stroke-width="1.4"/><text x="92" y="288.5" text-anchor="middle" font-size="13" font-weight="700" fill="#176b9b">5</text>
+<circle cx="177.71428571428572" cy="271" r="5" fill="#176b9b" stroke="#fff" stroke-width="1.4"/><text x="177.71428571428572" y="259" text-anchor="middle" font-size="13" font-weight="700" fill="#176b9b">10</text>
+<circle cx="349.14285714285717" cy="217.9" r="5" fill="#176b9b" stroke="#fff" stroke-width="1.4"/><text x="349.14285714285717" y="205.9" text-anchor="middle" font-size="13" font-weight="700" fill="#176b9b">19</text>
+<circle cx="692" cy="111.69999999999999" r="5" fill="#176b9b" stroke="#fff" stroke-width="1.4"/><text x="692" y="134.7" text-anchor="middle" font-size="13" font-weight="700" fill="#176b9b">37</text>
+<line x1="34" x2="746" y1="392" y2="392" stroke="#e1e7ee"/>
+<text x="34" y="414" font-size="12" fill="#526477">Source: Quartus Prime Lite 20.1.1 post-fit resource reports.</text>
+</g></svg>
