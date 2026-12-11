@@ -8,6 +8,7 @@ modelsim.ini
 db/
 incremental_db/
 output_files/
+benchmarks/adder_array/runs/
 
 # Python
 __pycache__/
