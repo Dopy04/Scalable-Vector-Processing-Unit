@@ -17,3 +17,9 @@ __pycache__/
 # License files
 *.dat
 *.qws
+# Quartus generated diagnostic files
+c5_pin_model_dump.txt
+
+# Backup files
+*.bak
+work_backup/
