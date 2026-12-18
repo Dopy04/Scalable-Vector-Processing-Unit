@@ -6,6 +6,10 @@ timeunit 1ns;
 timeprecision 1ps;
 
 localparam int DATA_WIDTH =8 ;
+//Definim els valors maxims i minims  amb els que podem
+// jugar per la verificació
+localparam int MIN_VALUE = -(2**(DATA_WIDTH-1));
+localparam int MAX_VALUE = 2**(DATA_WIDTH-1)-1;
 
 logic signed [DATA_WIDTH-1:0] a;
 logic signed [DATA_WIDTH-1:0] b;
@@ -69,6 +73,20 @@ check_alu(-4, -6, 2'b10, 24);
 check_alu(-128, -128, 2'b10, 16384);
 check_alu(-128, 127, 2'b10, -16256);
 check_alu(0, -128, 2'b10, 0);
+check_alu(-5, 3, 2'b11, 0);
+
+//Fem un for que reccori tos els valors de a i b, fins que 
+//arribi als seus limits
+for (int i = MIN_VALUE; i <= MAX_VALUE; i++) begin
+    for (int j = MIN_VALUE; j <= MAX_VALUE; j++) begin
+
+        check_alu(i, j, 2'b00, i+j);
+        check_alu(i, j, 2'b01, i-j);
+        check_alu(i, j, 2'b10, i*j);
+        check_alu(i, j, 2'b11, 0);
+
+    end
+end
 
 // Mostrem els resultats de la verificació
 $display("Tests passed: %0d", tests_passed);
