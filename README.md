@@ -13,6 +13,8 @@ An educational RTL project exploring a scalable vector arithmetic accelerator in
 - Physical demonstration of the reusable 4-bit adder on the Terasic DE0-CV using switches and LEDs.
 - Signed, parameterized scalar ALU supporting addition, subtraction and multiplication.
 - Exhaustive 8-bit ALU verification and signed 4-bit ALU demonstration on the DE0-CV.
+- Parameterized signed SIMD ALU array with independent lanes and a shared opcode.
+- Directed vector tests and automated randomized ALU regression across 12 configurations.
 
 ## Verification status
 
@@ -20,13 +22,15 @@ An educational RTL project exploring a scalable vector arithmetic accelerator in
 | --- | --- |
 | 8-bit scalar adder: 65,536 distinct input pairs | Passed |
 | Independent 8-bit and 16-bit instances | Passed |
-| Four 8-bit lanes, directed vector test | Passed |
-| Randomized regression: widths 8/16/32, lanes 1/2/4/8 | 12/12 passed |
+| Four 8-bit adder lanes, directed vector test | Passed |
+| Adder randomized regression: widths 8/16/32, lanes 1/2/4/8 | 12/12 passed |
 | DE0-CV physical scalar-adder demonstration | 6/6 manual cases passed |
 | 8-bit signed ALU: 262,144 exhaustive cases + 15 directed cases | 262,159/262,159 passed |
 | DE0-CV physical signed 4-bit ALU demonstration | 8/8 manual cases passed |
+| Signed ALU array: four 8-bit lanes, directed tests | 7/7 vectors (28 lane results) passed |
+| Signed ALU array: widths 8/16/32, lanes 1/2/4/8 | 12/12 configurations (4,500 lane results) passed |
 
-The randomized regression checked 100 vectors per configuration against a 64-bit reference model: 1,200 vectors and 4,500 individual lane additions in total.
+Each randomized regression (adder array and ALU array) checked 100 vectors per configuration against a 64-bit reference model: 1,200 vectors and 4,500 lane results per regression. The ALU regression includes three arithmetic operations and the reserved zero-output opcode.
 
 ## FPGA scalability
 
@@ -115,6 +119,71 @@ On 18 December 2026, the [DE0-CV ALU project](fpga/de0_cv_alu/) was programmed a
 
 The exhaustive RTL verification and resource characterization use 8-bit operands, while the physical demonstration uses 4-bit operands to fit the board switches. The physical checks are directed functional tests, not exhaustive hardware or timing measurements.
 
+## Parameterized SIMD ALU array
+
+The [vector ALU](rtl/alu_array.sv) reuses the signed scalar ALU through a SystemVerilog `generate for` loop. All lanes share one 2-bit opcode and process independent signed operand pairs simultaneously. The design is currently combinational, not pipelined.
+
+```text
+             Shared 2-bit opcode
+                  |
+       +----------+----------+----------+
+       |          |          |          |
+    A0,B0      A1,B1      A2,B2      A3,B3
+       v          v          v          v
+    +-----+    +-----+    +-----+    +-----+
+    | ALU |    | ALU |    | ALU |    | ALU |
+    +-----+    +-----+    +-----+    +-----+
+       |          |          |          |
+      Y0         Y1         Y2         Y3
+```
+
+For `DATA_WIDTH = W` and `NUM_LANES = L`, the packed input buses A and B have W × L bits each, and Y has 2W × L bits. Lane 0 occupies the least-significant slice of each bus. The default configuration uses four 8-bit lanes and a 64-bit result bus.
+
+### Vector verification
+
+On 19 December 2026, the [directed testbench](tb/tb_alu_array.sv) passed seven vector tests (28 lane results) covering addition, subtraction, multiplication, the reserved opcode, signed operands and boundary values.
+
+The [randomized testbench](tb/tb_alu_array_random.sv) generates pseudo-random operands independently for each lane, interprets them as signed two's-complement values, and calculates expected results using a separate 64-bit signed reference model. Opcodes cycle deterministically through all four values; with 100 vectors per configuration, each opcode receives 25 vectors.
+
+The [Questa regression script](scripts/run_alu_regression.do) automatically elaborates and tests all twelve configurations:
+
+| Operand width | 1 lane | 2 lanes | 4 lanes | 8 lanes |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 bits | 100/100 | 100/100 | 100/100 | 100/100 |
+| 16 bits | 100/100 | 100/100 | 100/100 | 100/100 |
+| 32 bits | 100/100 | 100/100 | 100/100 | 100/100 |
+
+Each cell is the number of passed vectors versus the number tested.
+
+| Regression metric | Result |
+| --- | ---: |
+| Configurations passed | 12/12 |
+| Vectors passed | 1,200 |
+| Lane results checked | 4,500 |
+| Failed configurations | 0 |
+
+The 4,500 results include 1,125 checks for each opcode, including the reserved opcode. These are randomized functional tests, not exhaustive coverage of the vector input space.
+
+To reproduce the regression, run the following command in the Questa Transcript from the repository root:
+
+```tcl
+do scripts/run_alu_regression.do
+```
+
+Expected final output:
+
+```text
+SVPU ALU REGRESSION RESULTS
+Configurations passed: 12
+Vectors passed: 1200
+Lane checks passed: 4500
+ALL REGRESSION TESTS PASSED
+```
+
+### Next milestone: FPGA characterization
+
+Vector ALU resource and timing measurements are pending. With the full buses exposed as top-level ports, the interface requires 4W × L + 2 pins. For eight 8-bit lanes, that is 258 pins, exceeding the device's 224 user I/O pins. A benchmark strategy that avoids this external I/O limitation is needed before comparing larger configurations. The vector ALU has not yet been physically demonstrated on the board.
+
 ## Project structure
 
 ```text
@@ -148,7 +217,9 @@ Tools used: SystemVerilog, Questa Altera Starter FPGA Edition, Quartus Prime Lit
 - [x] Demonstrate the scalar adder on the physical FPGA board.
 - [x] Implement and exhaustively verify a multi-operation signed arithmetic logic unit.
 - [x] Synthesize the scalar ALU and demonstrate it on the physical FPGA board.
-- [ ] Extend the signed ALU to parameterized parallel vector lanes.
+- [x] Extend the signed ALU to parameterized parallel vector lanes.
+- [x] Verify the vector ALU with directed tests and an automated 12-configuration regression.
+- [ ] Characterize vector ALU FPGA resource usage and timing.
 - [ ] Add registers and control logic.
 - [ ] Integrate and verify the vector accelerator.
 - [ ] Evaluate FPGA resource usage, timing and performance of the integrated accelerator.
