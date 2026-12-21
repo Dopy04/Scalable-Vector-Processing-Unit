@@ -15,6 +15,7 @@ An educational RTL project exploring a scalable vector arithmetic accelerator in
 - Exhaustive 8-bit ALU verification and signed 4-bit ALU demonstration on the DE0-CV.
 - Parameterized signed SIMD ALU array with independent lanes and a shared opcode.
 - Directed vector tests and automated randomized ALU regression across 12 configurations.
+- Preliminary Cyclone V ALU array resource characterization for 1, 2, 4 and 8 lanes, including an output-virtual-pin experiment.
 
 ## Verification status
 
@@ -180,9 +181,26 @@ Lane checks passed: 4500
 ALL REGRESSION TESTS PASSED
 ```
 
-### Next milestone: FPGA characterization
+### Preliminary FPGA characterization
 
-Vector ALU resource and timing measurements are pending. With the full buses exposed as top-level ports, the interface requires 4W × L + 2 pins. For eight 8-bit lanes, that is 258 pins, exceeding the device's 224 user I/O pins. A benchmark strategy that avoids this external I/O limitation is needed before comparing larger configurations. The vector ALU has not yet been physically demonstrated on the board.
+On 21 December 2026, the signed 8-bit ALU array was compiled in Quartus Prime Lite 20.1.1 for Cyclone V 5CEBA4F23C7.
+
+| Lanes | ALMs | DSP blocks | Physical I/O pins | Virtual output pins | Maximum reported path delay (ns) | From / to | Logic levels |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 18 | 1 | 34 | 0 | 13.758 | `b[6]` → `y[8]` | 3 |
+| 2 | 35 | 2 | 66 | 0 | 14.795 | `b[6]` → `y[13]` | 3 |
+| 4 | 69 | 4 | 130 | 0 | 21.939 | `b[21]` → `y[36]` | 3 |
+| 8 | 204 | 8 | 130 | 128 | Not obtained | — | — |
+
+The first three configurations use ordinary top-level I/O ports. ALM use scales approximately linearly, and Quartus reports one DSP block per lane for the 8-bit configurations.
+
+With the full buses exposed as top-level ports, the interface requires 4W × L + 2 pins. Eight 8-bit lanes require 258 pins, exceeding the device's 224 user I/O pins. To characterize that configuration, all 128 output bits were assigned as virtual pins, preserving 130 physical inputs. The compilation succeeded. The TimeQuest path report did not complete; no delay value is reported.
+
+The eight-lane ALM count includes the effects of the different I/O mapping and associated implementation choices. It is not a like-for-like comparison with the physical-I/O configurations.
+
+The delay values are post-fit path estimates from TimeQuest (`report_path -from [all_inputs] -to [all_outputs] -npaths 1`), not physical measurements or a clock-frequency specification. The design is combinational and has no clock constraints; automatically assigned I/O locations can affect the results. This is a preliminary characterization, not a timing-closure study.
+
+The vector ALU has not yet been programmed and validated on the physical board. Next steps are registered data paths, control logic and a practical board interface.
 
 ## Project structure
 
@@ -219,7 +237,8 @@ Tools used: SystemVerilog, Questa Altera Starter FPGA Edition, Quartus Prime Lit
 - [x] Synthesize the scalar ALU and demonstrate it on the physical FPGA board.
 - [x] Extend the signed ALU to parameterized parallel vector lanes.
 - [x] Verify the vector ALU with directed tests and an automated 12-configuration regression.
-- [ ] Characterize vector ALU FPGA resource usage and timing.
+- [x] Establish a preliminary vector ALU resource baseline and report post-fit delays for 1, 2 and 4 lanes.
+- [ ] Complete comparable timing characterization of larger configurations with an appropriate registered/internal interface.
 - [ ] Add registers and control logic.
 - [ ] Integrate and verify the vector accelerator.
 - [ ] Evaluate FPGA resource usage, timing and performance of the integrated accelerator.
