@@ -2,7 +2,7 @@
 
 An educational RTL project exploring a scalable vector arithmetic accelerator in SystemVerilog, from individual arithmetic units to parallel processing lanes and FPGA implementation.
 
-## Completed milestones — Parameterized arithmetic and FPGA validation
+## Completed milestones — Arithmetic, FPGA validation and registered datapath
 
 - Unsigned parameterized adder with a carry-preserving output.
 - Parallel adder array with configurable operand width and lane count.
@@ -16,6 +16,8 @@ An educational RTL project exploring a scalable vector arithmetic accelerator in
 - Parameterized signed SIMD ALU array with independent lanes and a shared opcode.
 - Directed vector tests and automated randomized ALU regression across 12 configurations.
 - Preliminary Cyclone V ALU array resource characterization for 1, 2, 4 and 8 lanes, including an output-virtual-pin experiment.
+- Registered vector ALU with synchronous reset, valid propagation and one-cycle capture-to-output latency.
+- Directed and randomized pipeline verification (112 checks), plus constrained post-fit timing analysis at 50 MHz across four timing models.
 
 ## Verification status
 
@@ -30,6 +32,7 @@ An educational RTL project exploring a scalable vector arithmetic accelerator in
 | DE0-CV physical signed 4-bit ALU demonstration | 8/8 manual cases passed |
 | Signed ALU array: four 8-bit lanes, directed tests | 7/7 vectors (28 lane results) passed |
 | Signed ALU array: widths 8/16/32, lanes 1/2/4/8 | 12/12 configurations (4,500 lane results) passed |
+| Registered ALU array: four 8-bit lanes | 112/112 checks passed (including 320 randomized lane results) |
 
 Each randomized regression (adder array and ALU array) checked 100 vectors per configuration against a 64-bit reference model: 1,200 vectors and 4,500 lane results per regression. The ALU regression includes three arithmetic operations and the reserved zero-output opcode.
 
@@ -122,7 +125,7 @@ The exhaustive RTL verification and resource characterization use 8-bit operands
 
 ## Parameterized SIMD ALU array
 
-The [vector ALU](rtl/alu_array.sv) reuses the signed scalar ALU through a SystemVerilog `generate for` loop. All lanes share one 2-bit opcode and process independent signed operand pairs simultaneously. The design is currently combinational, not pipelined.
+The [vector ALU](rtl/alu_array.sv) reuses the signed scalar ALU through a SystemVerilog `generate for` loop. All lanes share one 2-bit opcode and process independent signed operand pairs simultaneously. This module is combinational and is reused unchanged inside the registered wrapper described below.
 
 ```text
              Shared 2-bit opcode
@@ -200,7 +203,109 @@ The eight-lane ALM count includes the effects of the different I/O mapping and a
 
 The delay values are post-fit path estimates from TimeQuest (`report_path -from [all_inputs] -to [all_outputs] -npaths 1`), not physical measurements or a clock-frequency specification. The design is combinational and has no clock constraints; automatically assigned I/O locations can affect the results. This is a preliminary characterization, not a timing-closure study.
 
-The vector ALU has not yet been programmed and validated on the physical board. Next steps are registered data paths, control logic and a practical board interface.
+The vector ALU has not yet been programmed and validated on the physical board. The registered datapath is described next; system control and a practical board interface remain pending.
+
+## Registered vector datapath
+
+On 26 December 2026, the [registered ALU array](rtl/alu_array_pipeline.sv) was implemented, simulated and compiled for Cyclone V. It reuses the combinational ALU array between input and output registers, with a synchronous active-high reset and aligned data-valid signals.
+
+```text
+a, b, opcode --> Input registers --> ALU array --> Output register --> y
+in_valid -----> valid_reg -----------------------> out_valid
+                 ^                                  ^
+                 +--------------- clk --------------+
+```
+
+- A valid vector accepted at rising edge N produces its registered result at edge N+1.
+- With continuous valid inputs, the initiation interval is one clock cycle (four lane results per cycle in the default configuration).
+- Invalid cycles propagate as bubbles; the data registers retain their previous contents when disabled. Reset cancels pending operations and clears the registers.
+- This is a registered combinational datapath, not an internally split arithmetic pipeline. There is no ready/backpressure interface yet.
+
+### Functional verification
+
+The [self-checking pipeline testbench](tb/tb_alu_array_pipeline.sv) uses a one-entry reference scoreboard, drives inputs on falling edges and checks outputs after rising edges. It verifies reset, latency, consecutive different opcodes, bubbles, cancellation by reset and recovery through randomized stimulus.
+
+| Metric | Result |
+| --- | ---: |
+| Configuration | 4 × signed 8-bit lanes |
+| Directed checks | 10/10 |
+| Random stimulus cycles | 100 |
+| Valid randomized vectors | 80 |
+| Invalid randomized cycles | 20 |
+| Randomized lane results checked | 320 |
+| Final drain checks | 2/2 |
+| Total checks passed | **112/112** |
+| Simulated time | 1,136 ns |
+
+The randomized operands are pseudo-random, while opcodes and bubbles follow deterministic patterns. The 320 lane results include checks of the reserved opcode. These checks cover one pipeline configuration, not an exhaustive or parameter-sweep verification of the pipeline.
+
+To reproduce in Questa from the repository root:
+
+```tcl
+vlog -sv rtl/alu.sv rtl/alu_array.sv rtl/alu_array_pipeline.sv tb/tb_alu_array_pipeline.sv
+vsim work.tb_alu_array_pipeline
+run -all
+```
+
+Expected final output:
+
+```text
+Reset test passed
+Pipeline addition test passed
+Consecutive operations and bubble tests passed
+Reset during processing passed
+Random pipeline tests passed
+Tests passed: 112
+```
+
+The testbench intentionally stops with `$stop`.
+
+### FPGA implementation and timing constraints
+
+[Quartus project](fpga/alu_array_pipeline/alu_array_pipeline.qpf) | [SDC constraints](fpga/alu_array_pipeline/alu_array_pipeline.sdc)
+
+Quartus Prime Lite 20.1.1, Cyclone V 5CEBA4F23C7, four 8-bit lanes. The SDC defines a 20 ns (50 MHz) target clock and derives clock uncertainty.
+
+| Metric | Combinational array | Registered array |
+| --- | ---: | ---: |
+| ALMs | 69 | 108 |
+| Registers | 0 | 132 |
+| DSP blocks | 4 | 4 |
+| Top-level I/O pins | 130 | 134 |
+
+The 132 registers match the logical count: 67 input/control bits and 65 output/control bits. The four additional pins are clock, reset, input valid and output valid. ALM use increases by 39 (+56.5%), while the DSP count is unchanged.
+
+#### Post-fit multicorner timing at 50 MHz
+
+| Operating model (1100 mV) | Setup slack (ns) | Hold slack (ns) |
+| --- | ---: | ---: |
+| Slow, 85 °C | +12.339 | +0.557 |
+| Slow, 0 °C | **+12.160** | +0.527 |
+| Fast, 85 °C | +16.320 | +0.270 |
+| Fast, 0 °C | +16.473 | **+0.241** |
+
+The reported Fmax at Slow 85 °C is 130.53 MHz; setup and hold endpoint TNS are both zero at that corner. All four reported setup and hold slacks are positive. Separate TNS values were not recorded for the other three models.
+
+The worst reported setup slack corresponds to an effective minimum period of approximately 7.840 ns (20 ns − 12.160 ns), or **127.55 MHz** as a derived estimate, not a separately reported Restricted Fmax.
+
+#### Critical setup path — Slow 0 °C
+
+| Metric | Value |
+| --- | --- |
+| Source | `alu_array:u_alu_array\|alu:gen_alu[3].alu_inst\|Mult0~264` |
+| Destination | `y[53]~reg0` (lane 3, result bit 5) |
+| Data delay | 7.161 ns |
+| Cell delay | 5.582 ns (78%) |
+| Interconnect delay | 1.579 ns (22%) |
+| Clock skew | −0.579 ns |
+| Reported logic levels | 1 |
+| Setup slack | +12.160 ns |
+
+The reported source is multiplier-associated logic in lane 3; its exact physical register/DSP mapping requires inspection of the detailed data path. The logic-level count does not describe the internal gate count of the multiplier.
+
+At the target 50 MHz, the ideal arithmetic throughput is 200 million lane operations/s (50 million vectors/s with continuous valid inputs), with 20 ns capture-to-output latency. This is a core-level calculation, not measured system throughput.
+
+**Scope and limitations:** These results are post-fit static timing estimates from the development session, not physical measurements. External pin assignments and input/output delay constraints for a real board interface are not yet established. The combinational array's earlier pin-to-pin delays are not directly comparable with the registered core's clock-to-clock paths. The registered array has not yet been programmed and verified on the DE0-CV. Controller, buffering/flow control, communication and end-to-end hardware validation remain future work.
 
 ## Project structure
 
@@ -239,9 +344,14 @@ Tools used: SystemVerilog, Questa Altera Starter FPGA Edition, Quartus Prime Lit
 - [x] Verify the vector ALU with directed tests and an automated 12-configuration regression.
 - [x] Establish a preliminary vector ALU resource baseline and report post-fit delays for 1, 2 and 4 lanes.
 - [ ] Complete comparable timing characterization of larger configurations with an appropriate registered/internal interface.
-- [ ] Add registers and control logic.
+- [x] Add input/output registers, synchronous reset and valid propagation.
+- [x] Verify pipeline latency, consecutive operations, bubbles and reset with a scoreboard.
+- [x] Establish a 50 MHz constrained post-fit resource and internal timing baseline for four 8-bit lanes.
+- [ ] Design the controller FSM and transaction/flow-control interface.
+- [ ] Define a host-to-FPGA transport and board-level pin/timing constraints.
 - [ ] Integrate and verify the vector accelerator.
-- [ ] Evaluate FPGA resource usage, timing and performance of the integrated accelerator.
+- [ ] Demonstrate the integrated accelerator on the physical DE0-CV with host-generated test vectors.
+- [ ] Evaluate FPGA resource usage, timing and end-to-end performance of the integrated accelerator.
 - [ ] Explore quantized machine-learning operations as a future extension.
 
 This is a work in progress, not a finished RISC-V vector processor or a fabricated ASIC.
